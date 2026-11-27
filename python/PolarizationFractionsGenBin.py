@@ -25,6 +25,10 @@ from HiggsAnalysis.CombinedLimit.PhysicsModel import PhysicsModel
 #
 #     --PO fLL_SM=0.05,0.06,0.08  --PO fTL_SM=0.25,0.27,0.30
 #
+# With --PO relative the POIs are the multipliers of the SM fractions,
+#     r_AA = f_AA / f_AA^SM      (r_AA = 1 is the SM, range [0, 1/f_AA^SM])
+# instead of the fractions f_AA (same model, only reparametrized).
+#
 # Run:
 #     text2workspace.py datacard.txt -P HiggsAnalysis.PolarizationModel.PolarizationFractionsGenBin:polarizationFractionsGenBin \
 #                       --PO fLL_SM=0.05,0.06,0.08 --PO fTL_SM=0.25,0.27,0.30 -o model.root
@@ -47,11 +51,14 @@ class PolarizationFractionsGenBin(PhysicsModel):
 
   def __init__(self):
     PhysicsModel.__init__(self)
+    self.relative = False
     self.fLL_SM = None
     self.fTL_SM = None
 
   def setPhysicsOptions(self, physOptions):
     for po in physOptions:
+      if po == "relative":
+        self.relative = True
       if po.startswith("fLL_SM="):
         self.fLL_SM = [float(x) for x in po.replace("fLL_SM=", "").split(",")]
       if po.startswith("fTL_SM="):
@@ -87,16 +94,25 @@ class PolarizationFractionsGenBin(PhysicsModel):
       print (" gen bin ", iBin, " SM fractions: f_LL = ", fLL_SM, " f_TL = ", fTL_SM, " f_TT = ", fTT_SM)
 
       self.modelBuilder.doVar(f"mu_{iBin}[1,0,10]")
-      self.modelBuilder.doVar(f"f_LL_{iBin}[{fLL_SM},0,1]")
-      self.modelBuilder.doVar(f"f_TL_{iBin}[{fTL_SM},0,1]")
+      pois.append(f"mu_{iBin}")
+      pois.append(self.doFraction(f"f_LL_{iBin}", fLL_SM))
+      pois.append(self.doFraction(f"f_TL_{iBin}", fTL_SM))
 
       self.modelBuilder.factory_(f'expr::scale_{iBin}_LL("@0*@1/{fLL_SM}", mu_{iBin}, f_LL_{iBin})')
       self.modelBuilder.factory_(f'expr::scale_{iBin}_TL("@0*@1/{fTL_SM}", mu_{iBin}, f_TL_{iBin})')
       self.modelBuilder.factory_(f'expr::scale_{iBin}_TT("@0*(1-@1-@2)/{fTT_SM}", mu_{iBin}, f_LL_{iBin}, f_TL_{iBin})')
 
-      pois += [f"mu_{iBin}", f"f_LL_{iBin}", f"f_TL_{iBin}"]
-
     self.modelBuilder.doSet("POI", ",".join(pois))
+
+  def doFraction(self, name, fSM):
+    # fraction POI f_AA, or (--PO relative) multiplier of the SM fraction r_AA = f_AA / f_AA^SM
+    if not self.relative:
+      self.modelBuilder.doVar(f"{name}[{fSM},0,1]")
+      return name
+    rName = "r" + name[1:]
+    self.modelBuilder.doVar(f"{rName}[1,0,{1./fSM:.4g}]")
+    self.modelBuilder.factory_(f'expr::{name}("@0*{fSM}", {rName})')
+    return rName
 
   def getYieldScale(self, bin, process):
     genBin, pol = getGenBinPolarization(process)

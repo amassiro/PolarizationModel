@@ -52,6 +52,8 @@ NB:
           --PO fLX_SM=0.33                               (PolarizationFractionsLX)
           --PO fLL_SM=0.06                               (PolarizationFractionsTX)
           --PO fLL_SM=0.05,0.08 --PO fTL_SM=0.25,0.3     (GenBin: one value per gen bin, ordered by N)
+    - fraction models with --PO relative: the POIs are the multipliers of the SM fractions,
+      r_AA = f_AA / f_AA^SM (e.g. r_LL, r_TL, r_LX, r_LL_0), r_AA = 1 is the SM, range [0, 1/f_AA^SM]
     - POI defaults are the SM point: mu = 1, f_AA = f_AA^SM, mu_AA = 1
     - LX models scale LL and TL with the same factor, i.e. their SM ratio is assumed (TX models: TL and TT)
     - f_LL + f_TL > 1 gives negative TT yields: restrict ranges if needed (--setParameterRanges)

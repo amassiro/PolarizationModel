@@ -23,6 +23,10 @@ from HiggsAnalysis.CombinedLimit.PhysicsModel import PhysicsModel
 #
 # NB: LL and TL are scaled by the same factor, i.e. their SM ratio is assumed.
 #
+# With --PO relative the POIs are the multipliers of the SM fractions,
+#     r_AA = f_AA / f_AA^SM      (r_AA = 1 is the SM, range [0, 1/f_AA^SM])
+# instead of the fractions f_AA (same model, only reparametrized).
+#
 # Run:
 #     text2workspace.py datacard.txt -P HiggsAnalysis.PolarizationModel.PolarizationFractionsLX:polarizationFractionsLX \
 #                       --PO fLX_SM=0.33 -o model.root
@@ -42,10 +46,13 @@ class PolarizationFractionsLX(PhysicsModel):
 
   def __init__(self):
     PhysicsModel.__init__(self)
+    self.relative = False
     self.fLX_SM = None
 
   def setPhysicsOptions(self, physOptions):
     for po in physOptions:
+      if po == "relative":
+        self.relative = True
       if po.startswith("fLX_SM="):
         self.fLX_SM = float(po.replace("fLX_SM=", ""))
 
@@ -60,12 +67,23 @@ class PolarizationFractionsLX(PhysicsModel):
     print (" SM fractions: f_LX = ", self.fLX_SM, " f_TT = ", fTT_SM)
 
     self.modelBuilder.doVar("mu[1,0,10]")
-    self.modelBuilder.doVar(f"f_LX[{self.fLX_SM},0,1]")
+    pois = ["mu"]
+    pois.append(self.doFraction("f_LX", self.fLX_SM))
 
     self.modelBuilder.factory_(f'expr::scale_LX("@0*@1/{self.fLX_SM}", mu, f_LX)')
     self.modelBuilder.factory_(f'expr::scale_TT("@0*(1-@1)/{fTT_SM}", mu, f_LX)')
 
-    self.modelBuilder.doSet("POI", "mu,f_LX")
+    self.modelBuilder.doSet("POI", ",".join(pois))
+
+  def doFraction(self, name, fSM):
+    # fraction POI f_AA, or (--PO relative) multiplier of the SM fraction r_AA = f_AA / f_AA^SM
+    if not self.relative:
+      self.modelBuilder.doVar(f"{name}[{fSM},0,1]")
+      return name
+    rName = "r" + name[1:]
+    self.modelBuilder.doVar(f"{rName}[1,0,{1./fSM:.4g}]")
+    self.modelBuilder.factory_(f'expr::{name}("@0*{fSM}", {rName})')
+    return rName
 
   def getYieldScale(self, bin, process):
     pol = getPolarization(process)

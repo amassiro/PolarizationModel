@@ -50,6 +50,13 @@ def expectedScale(process, p):
   sfx = ("_" + genBin) if genBin is not None else ""
   model = args.model.replace("GenBin", "")
 
+  # --PO relative: POIs r_AA = f_AA / f_AA^SM, convert to fractions
+  p = dict(p)
+  fSMs = {"f_LL" : fLL_SM, "f_TL" : fTL_SM, "f_LX" : fLX_SM}
+  for fName, fSM in fSMs.items():
+    if ("r" + fName[1:] + sfx) in p:
+      p[fName + sfx] = p["r" + fName[1:] + sfx] * fSM[i]
+
   if model == "PolarizationFractions":
     fSM = {"LL" : fLL_SM[i], "TL" : fTL_SM[i], "TT" : 1 - fLL_SM[i] - fTL_SM[i]}
     fFit = {"LL" : p["f_LL" + sfx], "TL" : p["f_TL" + sfx], "TT" : 1 - p["f_LL" + sfx] - p["f_TL" + sfx]}

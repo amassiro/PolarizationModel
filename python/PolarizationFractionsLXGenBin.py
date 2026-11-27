@@ -23,6 +23,10 @@ from HiggsAnalysis.CombinedLimit.PhysicsModel import PhysicsModel
 #
 #     --PO fLX_SM=0.30,0.33,0.38
 #
+# With --PO relative the POIs are the multipliers of the SM fractions,
+#     r_AA = f_AA / f_AA^SM      (r_AA = 1 is the SM, range [0, 1/f_AA^SM])
+# instead of the fractions f_AA (same model, only reparametrized).
+#
 # Run:
 #     text2workspace.py datacard.txt -P HiggsAnalysis.PolarizationModel.PolarizationFractionsLXGenBin:polarizationFractionsLXGenBin \
 #                       --PO fLX_SM=0.30,0.33,0.38 -o model.root
@@ -43,10 +47,13 @@ class PolarizationFractionsLXGenBin(PhysicsModel):
 
   def __init__(self):
     PhysicsModel.__init__(self)
+    self.relative = False
     self.fLX_SM = None
 
   def setPhysicsOptions(self, physOptions):
     for po in physOptions:
+      if po == "relative":
+        self.relative = True
       if po.startswith("fLX_SM="):
         self.fLX_SM = [float(x) for x in po.replace("fLX_SM=", "").split(",")]
 
@@ -79,14 +86,23 @@ class PolarizationFractionsLXGenBin(PhysicsModel):
       print (" gen bin ", iBin, " SM fractions: f_LX = ", fLX_SM, " f_TT = ", fTT_SM)
 
       self.modelBuilder.doVar(f"mu_{iBin}[1,0,10]")
-      self.modelBuilder.doVar(f"f_LX_{iBin}[{fLX_SM},0,1]")
+      pois.append(f"mu_{iBin}")
+      pois.append(self.doFraction(f"f_LX_{iBin}", fLX_SM))
 
       self.modelBuilder.factory_(f'expr::scale_{iBin}_LX("@0*@1/{fLX_SM}", mu_{iBin}, f_LX_{iBin})')
       self.modelBuilder.factory_(f'expr::scale_{iBin}_TT("@0*(1-@1)/{fTT_SM}", mu_{iBin}, f_LX_{iBin})')
 
-      pois += [f"mu_{iBin}", f"f_LX_{iBin}"]
-
     self.modelBuilder.doSet("POI", ",".join(pois))
+
+  def doFraction(self, name, fSM):
+    # fraction POI f_AA, or (--PO relative) multiplier of the SM fraction r_AA = f_AA / f_AA^SM
+    if not self.relative:
+      self.modelBuilder.doVar(f"{name}[{fSM},0,1]")
+      return name
+    rName = "r" + name[1:]
+    self.modelBuilder.doVar(f"{rName}[1,0,{1./fSM:.4g}]")
+    self.modelBuilder.factory_(f'expr::{name}("@0*{fSM}", {rName})')
+    return rName
 
   def getYieldScale(self, bin, process):
     genBin, pol = getGenBinPolarization(process)
