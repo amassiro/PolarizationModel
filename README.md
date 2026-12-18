@@ -85,9 +85,12 @@ Run:
         -P HiggsAnalysis.PolarizationModel.PolarizationFractions:polarizationFractions \
         --PO fLL_SM=0.06 --PO fTL_SM=0.27
 
-    combine -M MultiDimFit model.root -t -1 --algo singles
+    combine -M MultiDimFit model.root -t -1 --setParameters mu=1,f_LL=0.06,f_TL=0.27 --algo singles
 
-    combine -M MultiDimFit model.root -t -1 --algo grid --points 50 -P f_LL --floatOtherPOIs 1
+    combine -M MultiDimFit model.root -t -1 --setParameters mu=1,f_LL=0.06,f_TL=0.27 --algo grid --points 50 -P f_LL --floatOtherPOIs 1
+
+NB: with -t -1 always set the SM point with --setParameters (mu = 1, f_AA = f_AA^SM, or r_AA = 1 with --PO relative):
+    without it combine generates the Asimov from the B-only model (POIs = 0).
 
 Python object for each model: same name as the file, first letter lowercase (e.g. `PolarizationFractionsLXGenBin:polarizationFractionsLXGenBin`).
 

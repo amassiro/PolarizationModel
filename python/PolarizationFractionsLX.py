@@ -81,7 +81,9 @@ class PolarizationFractionsLX(PhysicsModel):
       self.modelBuilder.doVar(f"{name}[{fSM},0,1]")
       return name
     rName = "r" + name[1:]
-    self.modelBuilder.doVar(f"{rName}[1,0,{1./fSM:.4g}]")
+    # upper edge rounded down, so that r_AA * f_AA^SM <= 1 (rounding up would give f_AA > 1 and negative yields)
+    rMax = int(1e6 / fSM) / 1e6
+    self.modelBuilder.doVar(f"{rName}[1,0,{rMax}]")
     self.modelBuilder.factory_(f'expr::{name}("@0*{fSM}", {rName})')
     return rName
 
